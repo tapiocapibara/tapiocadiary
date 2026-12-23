@@ -94,6 +94,7 @@ export interface SyncStatus {
   pendingCount: number;
   lastSyncedAt: number | null;
   errorMessage: string | null;
+  authError: string | null;
   email: string | null;
   userId: string | null;
   progress?: { done: number; total: number; label: string } | null;

@@ -19,8 +19,15 @@ function isValidSupabaseUrl(raw: string): boolean {
   }
 }
 
-const rawUrl = String(import.meta.env.VITE_SUPABASE_URL || '').trim();
-const rawAnonKey = String(import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
+function cleanEnv(raw: unknown): string {
+  return String(raw ?? '')
+    .trim()
+    .replace(/^(['"])(.*)\1$/, '$2')
+    .trim();
+}
+
+const rawUrl = cleanEnv(import.meta.env.VITE_SUPABASE_URL);
+const rawAnonKey = cleanEnv(import.meta.env.VITE_SUPABASE_ANON_KEY);
 
 // Guard against accidentally placing a service_role JWT or invalid URL in client config
 function looksLikeServiceRoleKey(key: string): boolean {
@@ -34,13 +41,22 @@ function looksLikeServiceRoleKey(key: string): boolean {
   }
 }
 
-export const isSupabaseConfigured =
-  isValidSupabaseUrl(rawUrl) &&
-  rawAnonKey.length > 20 &&
-  !looksLikeServiceRoleKey(rawAnonKey);
+const hasValidUrl = isValidSupabaseUrl(rawUrl);
+const hasKey = rawAnonKey.length > 20;
+const isServiceKey = looksLikeServiceRoleKey(rawAnonKey);
 
-export const configWarning: string | null = looksLikeServiceRoleKey(rawAnonKey)
+export const isSupabaseConfigured = hasValidUrl && hasKey && !isServiceKey;
+
+export const configWarning: string | null = isServiceKey
   ? 'Refused to initialize Supabase with a service_role key in client code. Use the public anon/publishable key.'
+  : rawUrl && !hasValidUrl
+  ? 'VITE_SUPABASE_URL is invalid. It must start with https:// (e.g. https://your-project.supabase.co).'
+  : !rawUrl && !rawAnonKey
+  ? 'Missing VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the build environment.'
+  : !rawUrl
+  ? 'Missing VITE_SUPABASE_URL in the build environment.'
+  : !hasKey
+  ? 'Missing or invalid VITE_SUPABASE_ANON_KEY in the build environment.'
   : null;
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured

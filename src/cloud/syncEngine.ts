@@ -153,6 +153,7 @@ export class DiarySyncEngine {
     pendingCount: 0,
     lastSyncedAt: null,
     errorMessage: null,
+    authError: null,
     email: null,
     userId: null,
     progress: null,
@@ -224,10 +225,18 @@ export class DiarySyncEngine {
       pendingCount: pending.length,
       lastSyncedAt: lastSynced,
       errorMessage: null,
+      authError: null,
       state: navigator.onLine ? 'synced' : 'offline',
     });
 
     this.setupRealtime(userId);
+  }
+
+  public setAuthError(message: string | null): void {
+    this.setStatus({
+      authError: message,
+      ...(message && !this.userId ? { state: 'error' as const } : {}),
+    });
   }
 
   public deactivateUser(): void {
@@ -248,6 +257,7 @@ export class DiarySyncEngine {
       email: null,
       pendingCount: 0,
       errorMessage: null,
+      authError: null,
       progress: null,
     });
   }

@@ -151,6 +151,11 @@ export class CloudSyncUI {
       'Enter your email and we’ll send a password reset link.': 'กรอกอีเมลของคุณเพื่อรับลิงก์สำหรับรีเซ็ตรหัสผ่าน',
       'Choose a strong new password for your account.': 'ตั้งรหัสผ่านใหม่ที่รัดกุมสำหรับบัญชีของคุณ',
       'Supabase is not connected yet. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to activate sign-in and sync.': 'ยังไม่ได้เชื่อมต่อ Supabase กรุณาตั้งค่า VITE_SUPABASE_URL และ VITE_SUPABASE_ANON_KEY เพื่อเปิดใช้การเข้าสู่ระบบและการซิงค์',
+      'Supabase connected · Not signed in': 'เชื่อมต่อ Supabase แล้ว · ยังไม่ได้เข้าสู่ระบบ',
+      'Authentication error': 'เกิดข้อผิดพลาดในการยืนยันตัวตน',
+      'Cloud sync error': 'เกิดข้อผิดพลาดในการซิงค์คลาวด์',
+      'Retry Sign In': 'ลองเข้าสู่ระบบอีกครั้ง',
+      'View details': 'ดูรายละเอียด',
     };
     for (const k in add) {
       if (!Object.prototype.hasOwnProperty.call(w.TH, k)) w.TH[k] = add[k];
@@ -172,6 +177,7 @@ export class CloudSyncUI {
       .cs-badge.hidden{display:none}
       .cs-dot{width:7px;height:7px;border-radius:999px;background:var(--mute);flex:none}
       .cs-badge[data-state="synced"] .cs-dot{background:#10b981}
+      .cs-badge[data-state="signed_out"] .cs-dot{background:var(--brand)}
       .cs-badge[data-state="syncing"] .cs-dot,.cs-badge[data-state="migrating"] .cs-dot{background:var(--brand);animation:p 1s infinite}
       .cs-badge[data-state="offline"] .cs-dot{background:#f59e0b}
       .cs-badge[data-state="error"] .cs-dot{background:#ef4444}
@@ -229,14 +235,16 @@ export class CloudSyncUI {
     const lbl = this.badgeEl.querySelector('.cs-lbl');
     if (!lbl) return;
 
-    if (s.state === 'unconfigured' || s.state === 'signed_out') {
+    if (s.state === 'unconfigured') {
       this.badgeEl.classList.add('hidden');
       return;
     }
     this.badgeEl.classList.remove('hidden');
     this.badgeEl.dataset.state = s.state;
 
-    if (s.state === 'synced') {
+    if (s.state === 'signed_out') {
+      lbl.textContent = this.tr('Sign In');
+    } else if (s.state === 'synced') {
       lbl.textContent = s.pendingCount > 0 ? `${s.pendingCount} pending` : this.tr('Synced');
     } else if (s.state === 'syncing') {
       lbl.textContent = this.tr('Syncing…');
@@ -248,7 +256,7 @@ export class CloudSyncUI {
           ? this.tr('Offline · {n}', { n: s.pendingCount })
           : this.tr('Offline');
     } else if (s.state === 'error') {
-      lbl.textContent = this.tr('Sync issue');
+      lbl.textContent = s.authError && !s.userId ? this.tr('Sign In') : this.tr('Sync issue');
     }
   }
 
@@ -260,34 +268,46 @@ export class CloudSyncUI {
   }
 
   public renderAccountSectionHtml(): string {
-    return `<div id="cs-account-slot" class="mb-4 border-t bl pt-3">${this.renderAccountInnerHtml()}</div>`;
+    return `<div id="cs-account-slot" class="mb-4 border-b bl pb-3">${this.renderAccountInnerHtml()}</div>`;
   }
 
   private renderAccountInnerHtml(): string {
     const s = this.currentStatus;
     const title = `<h3 class="mb-1 text-sm font-semibold">${safeEsc(this.tr('Account & Cloud Sync'))}</h3>`;
 
+    // State 1: Supabase not configured in build environment
     if (s.state === 'unconfigured' || !isSupabaseConfigured) {
       const warn = configWarning
-        ? `<div class="cs-msg cs-msg-err">${safeEsc(configWarning)}</div>`
+        ? `<div class="cs-msg cs-msg-err" role="alert">${safeEsc(configWarning)}</div>`
         : '';
       return `${title}
-        <div class="cs-card">
-          <p class="text-xs font-semibold">${safeEsc(this.tr('Cloud sync is not configured yet'))}</p>
+        <div class="cs-card" data-cs-state="unconfigured">
+          <p class="flex items-center gap-1.5 text-xs font-semibold">
+            <span style="display:inline-block;width:7px;height:7px;border-radius:999px;background:#f59e0b"></span>
+            <span>${safeEsc(this.tr('Cloud sync is not configured yet'))}</span>
+          </p>
           <p class="mute mt-1 text-xs">${safeEsc(this.tr('Your diary works completely offline on this device. To enable accounts and real-time sync across iPad & Samsung, set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY and run /supabase/schema.sql (see SUPABASE_SETUP.md).'))}</p>
           ${warn}
-          <div class="mt-2 flex gap-2">
-            <button type="button" class="btn gh flex-1 justify-center text-xs" data-cs-act="preview-auth">${safeEsc(this.tr('Preview Sign-In Screen'))}</button>
-          </div>
         </div>`;
     }
 
+    // State 2 & 3: Configured — either Authentication Error or Signed Out (ready for real Supabase Auth)
     if (!s.userId) {
+      const hasAuthErr = Boolean(s.authError);
+      const statusDot = hasAuthErr ? '#ef4444' : '#10b981';
+      const statusText = hasAuthErr
+        ? this.tr('Authentication error')
+        : this.tr('Supabase connected · Not signed in');
       return `${title}
-        <div class="cs-card">
-          <p class="mute text-xs">${safeEsc(this.tr('Sign in to sync your diary, photos, threads, and settings in real time across iPad, Samsung, and desktop. Your local entries stay safe on this device.'))}</p>
+        <div class="cs-card" data-cs-state="${hasAuthErr ? 'auth_error' : 'signed_out'}">
+          <p class="flex items-center gap-1.5 text-xs font-semibold">
+            <span style="display:inline-block;width:7px;height:7px;border-radius:999px;background:${statusDot}"></span>
+            <span>${safeEsc(statusText)}</span>
+          </p>
+          <p class="mute mt-1 text-xs">${safeEsc(this.tr('Sign in to sync your diary, photos, threads, and settings in real time across iPad, Samsung, and desktop. Your local entries stay safe on this device.'))}</p>
+          ${hasAuthErr ? `<div class="cs-msg cs-msg-err" role="alert">${safeEsc(s.authError || '')}</div>` : ''}
           <div class="mt-2.5 flex gap-2">
-            <button type="button" class="btn pri flex-1 justify-center" data-cs-act="login">${safeEsc(this.tr('Sign In'))}</button>
+            <button type="button" class="btn pri flex-1 justify-center" data-cs-act="login">${safeEsc(hasAuthErr ? this.tr('Retry Sign In') : this.tr('Sign In'))}</button>
             <button type="button" class="btn gh flex-1 justify-center" data-cs-act="register">${safeEsc(this.tr('Create Account'))}</button>
           </div>
         </div>`;
