@@ -1,0 +1,6 @@
+{
+  "name": "It’s me – Private Diary",
+  "description": "A private Twitter-style diary PWA with mood tracking, threads, media galleries, backups, and optional Supabase cloud authentication and real-time sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
