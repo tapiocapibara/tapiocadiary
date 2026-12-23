@@ -32,8 +32,20 @@ function initAuthListener(): void {
   if (authInitialized || !supabase || !isSupabaseConfigured) return;
   authInitialized = true;
 
+  supabase.auth
+    .getSession()
+    .then(({ error }) => {
+      if (error) {
+        engine.setAuthError(error.message || 'Could not restore authentication session.');
+      }
+    })
+    .catch((err) => {
+      engine.setAuthError(err instanceof Error ? err.message : 'Could not restore authentication session.');
+    });
+
   supabase.auth.onAuthStateChange((event, session) => {
     if (event === 'PASSWORD_RECOVERY') {
+      engine.setAuthError(null);
       ui.openAuthModal('recovery');
       return;
     }
@@ -48,6 +60,7 @@ function initAuthListener(): void {
       event === 'SIGNED_IN' ||
       event === 'TOKEN_REFRESHED'
     ) {
+      engine.setAuthError(null);
       if (event === 'TOKEN_REFRESHED') {
         void engine.flushQueue();
       } else {
@@ -64,7 +77,7 @@ document.addEventListener('click', (e) => {
   if (!btn) return;
   e.preventDefault();
   const act = btn.dataset.csAct;
-  if (act === 'login' || act === 'preview-auth') {
+  if (act === 'login') {
     ui.openAuthModal('login');
   } else if (act === 'register') {
     ui.openAuthModal('register');
