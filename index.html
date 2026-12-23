@@ -619,7 +619,9 @@ function toggleCust(){
 }
 function renderSettings(){
   const sb=$('#spanel'),sc=sb.scrollTop;
-  $('#spbody').innerHTML=(`<h3 class="mb-1 text-sm font-semibold">${tr('Language')}</h3>
+  const acctHtml=window.CloudSync?window.CloudSync.renderAccountSectionHtml():`<div id="cs-account-slot" class="mb-4 border-b bl pb-3"><h3 class="mb-1 text-sm font-semibold">${esc(tr('Account & Cloud Sync'))}</h3><div class="cs-msg bk-err" style="border:1px solid #ef4444;color:#ef4444;background:rgba(239,68,68,.08);border-radius:12px;padding:.55rem .75rem;font-size:.75rem">Cloud sync module is still loading or failed to load. Refresh the page; your local diary entries remain safe on this device.</div></div>`;
+  $('#spbody').innerHTML=(`${acctHtml}
+  <h3 class="mb-1 text-sm font-semibold">${tr('Language')}</h3>
   <div class="mb-4 flex items-center gap-3"><button type="button" class="tgl lang" role="switch" data-act="langtgl" aria-checked="${LANG==='th'}" aria-label="Language / ภาษา" title="${tr('Switch between Thai and English')}"><span class="tx l">EN</span><span class="tx r">ไทย</span><span class="th"><span class="s">EN</span><span class="m">ไทย</span></span></button><span class="mute text-sm" data-lngl>${LANG==='th'?'ภาษาไทย':'English'}</span></div>
   <h3 class="mb-1 text-sm font-semibold">${tr('Theme')}</h3>
   <div class="mb-4 flex items-center gap-3"><button type="button" class="tgl" role="switch" data-act="themetgl" aria-checked="${st.theme==='dark'}" aria-label="${tr('Dark mode')}" title="${tr('Switch light / dark theme')}"><span class="tk l"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span><span class="tk r"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span><span class="th"><span class="s"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span><span class="m"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span></span></button><span class="mute text-sm" data-thl>${tr(st.theme==='dark'?'Dark mode':'Light mode')}</span></div>
@@ -634,9 +636,8 @@ function renderSettings(){
   <div class="flex flex-wrap items-center gap-2">${WP?`<img src="${url(WP.blob)}" alt="" class="h-10 w-10 rounded-lg border bl object-cover">`:''}<label class="btn gh cursor-pointer">${tr('Upload Wallpaper')}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif" data-wpf class="hidden"></label>${WP?`<button class="btn gh" data-act="wpadj">${tr('Adjust')}</button><button class="btn gh" data-act="wpremove">${tr('Remove')}</button>`:''}</div>
   </div>
   ${presCustHtml()}
-  ${window.CloudSync?window.CloudSync.renderAccountSectionHtml():''}
   <h3 class="mb-1 mt-4 text-sm font-semibold">${esc(tr('Backup & restore'))}</h3>
-  <p class="mute mb-2 text-xs">${tr('It’s me has no accounts. Your diary is stored only in this browser, so back it up regularly. A backup holds all posts, threads, photos, videos, voice notes, highlights, drafts, your profile and settings.')}</p>
+  <p class="mute mb-2 text-xs">${tr('Your diary is always stored locally in this browser, and cloud sync is optional. Back up regularly as an independent copy. A backup holds all posts, threads, photos, videos, voice notes, highlights, drafts, your profile and settings.')}</p>
   <div class="grid gap-2"><label class="btn gh cursor-pointer justify-center">${tr('Import Backup')}<input type="file" accept=".json,application/json" data-imp class="hidden"></label><button class="btn pri justify-center" data-act="exportjson">${tr('Back Up Data')}</button><button class="btn gh justify-center" data-act="exportpdf">${tr('Export diary to PDF')}</button></div>
   <div id="bkmsg" class="hidden" role="status" aria-live="polite"></div>
   <div class="mt-5 flex gap-2"><button class="btn pri flex-1 justify-center" data-act="savest">${tr('Save')}</button><button class="btn gh flex-1 justify-center" data-act="cancelst">${tr('Cancel')}</button></div>
@@ -964,6 +965,7 @@ function registerCloudHost(){
     tr,esc,
     isAppReady:()=>appReady
   });
+  if(panelOpen())renderSettings();
 }
 addEventListener('cloudsync:ready',registerCloudHost);
 startApp({db:'its-me'}).then(()=>{appReady=true;registerCloudHost()});   /* opens local diary immediately; cloud sync layers cleanly on top */
